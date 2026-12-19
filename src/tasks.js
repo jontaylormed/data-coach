@@ -108,8 +108,8 @@ const Tasks = (() => {
   }
   function freqTask(set) {
     return {
-      prompt: 'Fill in the frequency table: how many of each, and the total.', ask: 'table', set, cats: catsOf(set), data: dataOf(set),
-      hints: ['Go down the list in order and keep a tally (or cross off each value as you count it), so no value is counted twice.', 'The total is how many values are in the list.'],
+      prompt: 'Fill in the frequency table: how many of each, and the total. Tally first if it helps: go down the list in order and tap the Tally box in each value’s row.', ask: 'table', set, cats: catsOf(set), data: dataOf(set),
+      hints: ['Go down the list in order and tap the Tally box in each value’s row, so no value is counted twice. Then count the marks in each row.', 'The total is how many values are in the list.'],
     };
   }
   const TALLY_KEYS = ['coins', 'eyes', 'dice', 'spinner', 'marbles', 'pets', 'siblings'];

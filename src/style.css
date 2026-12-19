@@ -89,8 +89,16 @@ table.freq td.ok input { border-color: var(--ok-b); }
 .tally button { display: flex; align-items: center; gap: 12px; text-align: left; width: 100%; font-weight: 600; }
 .tally .name { min-width: 5.5em; }
 .tally svg { height: 28px; flex: none; max-width: 70%; }
-.tally svg line { stroke: var(--text); stroke-width: 2.5; stroke-linecap: round; }
-.tally svg line.slash { stroke: var(--mark); }
+.tally svg line,.tally-cell svg line { stroke: var(--text); stroke-width: 2.5; stroke-linecap: round; }
+.tally svg line.slash, .tally-cell svg line.slash { stroke: var(--mark); }
+/* An empty tally row says "tap", in small muted text, so it can't be mistaken for a box to type in. */
+.tap-hint { color: var(--muted); font-weight: 400; font-size: 0.85rem; font-style: italic; }
+/* The tally column of a frequency table: one tap box per row. */
+table.freq td.tally-cell { padding: 4px 6px; }
+.tally-cell button { display: flex; align-items: center; min-width: 9.5em; width: 100%; padding: 4px 8px; border-style: dashed; }
+.tally-cell svg { height: 24px; width: auto; flex: none; }
+.tally-cell button[aria-disabled="true"] { border-style: solid; border-color: var(--line); cursor: default; }
+.tally-cell button[aria-disabled="true"]:hover { background: var(--card); }
 
 /* A worked example's lines: the work, then why. */
 .steps { list-style: none; padding: 0; margin: 8px 0; }

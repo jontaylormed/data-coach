@@ -95,8 +95,16 @@ table.freq td.ok input { border-color: var(--ok-b); }
 .tally button { display: flex; align-items: center; gap: 12px; text-align: left; width: 100%; font-weight: 600; }
 .tally .name { min-width: 5.5em; }
 .tally svg { height: 28px; flex: none; max-width: 70%; }
-.tally svg line { stroke: var(--text); stroke-width: 2.5; stroke-linecap: round; }
-.tally svg line.slash { stroke: var(--mark); }
+.tally svg line,.tally-cell svg line { stroke: var(--text); stroke-width: 2.5; stroke-linecap: round; }
+.tally svg line.slash, .tally-cell svg line.slash { stroke: var(--mark); }
+/* An empty tally row says "tap", in small muted text, so it can't be mistaken for a box to type in. */
+.tap-hint { color: var(--muted); font-weight: 400; font-size: 0.85rem; font-style: italic; }
+/* The tally column of a frequency table: one tap box per row. */
+table.freq td.tally-cell { padding: 4px 6px; }
+.tally-cell button { display: flex; align-items: center; min-width: 9.5em; width: 100%; padding: 4px 8px; border-style: dashed; }
+.tally-cell svg { height: 24px; width: auto; flex: none; }
+.tally-cell button[aria-disabled="true"] { border-style: solid; border-color: var(--line); cursor: default; }
+.tally-cell button[aria-disabled="true"]:hover { background: var(--card); }
 
 /* A worked example's lines: the work, then why. */
 .steps { list-style: none; padding: 0; margin: 8px 0; }
@@ -890,8 +898,8 @@ const Tasks = (() => {
   }
   function freqTask(set) {
     return {
-      prompt: 'Fill in the frequency table: how many of each, and the total.', ask: 'table', set, cats: catsOf(set), data: dataOf(set),
-      hints: ['Go down the list in order and keep a tally (or cross off each value as you count it), so no value is counted twice.', 'The total is how many values are in the list.'],
+      prompt: 'Fill in the frequency table: how many of each, and the total. Tally first if it helps: go down the list in order and tap the Tally box in each value’s row.', ask: 'table', set, cats: catsOf(set), data: dataOf(set),
+      hints: ['Go down the list in order and tap the Tally box in each value’s row, so no value is counted twice. Then count the marks in each row.', 'The total is how many values are in the list.'],
     };
   }
   const TALLY_KEYS = ['coins', 'eyes', 'dice', 'spinner', 'marbles', 'pets', 'siblings'];
@@ -2664,7 +2672,8 @@ const Charts = (() => {
     $('prompt').innerHTML = task.prompt;
     $('steps').innerHTML = ''; $('steps').hidden = true;
     say('');
-    if (task.ask === 'tally') cur.tally = { i: 0, marks: task.cats.map(() => 0) };
+    // A table has a tally column too: marks first, then the counts are read off them.
+    if (task.ask === 'tally' || task.ask === 'table') cur.tally = { i: 0, marks: task.cats.map(() => 0) };
     renderData();
     renderWork();
     const example = cur.mode === 'lesson' && cur.phase === 'example';
@@ -2729,7 +2738,8 @@ const Charts = (() => {
     } else if (t.ask === 'tally') {
       renderTally();
     } else if (t.ask === 'table') {
-      box.innerHTML = `<div class="data-scroll"><table class="freq"><thead><tr><th scope="col">Value</th><th scope="col">Count</th></tr></thead><tbody>${t.cats.map((c, i) => `<tr><th scope="row">${esc(fmt(c))}</th><td><input type="text" inputmode="numeric" data-row="${i}" aria-label="Count of ${esc(fmt(c))}" autocomplete="off"></td></tr>`).join('')}</tbody><tfoot><tr><th scope="row">Total</th><td><input type="text" inputmode="numeric" id="total" aria-label="Total count" autocomplete="off"></td></tr></tfoot></table></div>`;
+      box.innerHTML = `<div class="data-scroll"><table class="freq"><thead><tr><th scope="col">Value</th><th scope="col">Tally</th><th scope="col">Count</th></tr></thead><tbody>${t.cats.map((c, i) => `<tr><th scope="row">${esc(fmt(c))}</th><td class="tally-cell"><button data-k="${i}"></button></td><td><input type="text" inputmode="numeric" data-row="${i}" aria-label="Count of ${esc(fmt(c))}" autocomplete="off"></td></tr>`).join('')}</tbody><tfoot><tr><th scope="row">Total</th><td></td><td><input type="text" inputmode="numeric" id="total" aria-label="Total count" autocomplete="off"></td></tr></tfoot></table></div>`;
+      box.querySelectorAll('[data-k]').forEach(b => { tallyCell(b); b.addEventListener('click', () => tallyTap(+b.dataset.k)); });
       // Editing a marked box clears its mark, so an old right or wrong never stays on a new number.
       box.querySelectorAll('input').forEach(i => i.addEventListener('input', () => { i.parentElement.className = ''; i.removeAttribute('aria-invalid'); }));
       box.querySelectorAll('input').forEach(i => i.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); checkNow(); } }));
@@ -2955,17 +2965,34 @@ const Charts = (() => {
     }
     return `<svg viewBox="0 0 ${w} 28" width="${w}" aria-hidden="true">${s}</svg>`;
   }
+  // A row with no marks yet says what a tap does, so it never reads as a blank box to type in.
+  const tallyMarks = n => (n ? tallySvg(n) : '<span class="tap-hint" aria-hidden="true">Tap to add a mark</span>');
+  const markWords = n => `${n} ${n === 1 ? 'mark' : 'marks'}`;
   function renderTally() {
     const t = cur.task, ty = cur.tally, done = ty.i >= t.set.values.length;
-    $('work').innerHTML = `<div class="tally" role="group" aria-label="Tally rows">${t.cats.map((c, i) => `<button data-k="${i}"${done ? ' aria-disabled="true"' : ''} aria-label="${esc(fmt(c))}: ${ty.marks[i]} ${ty.marks[i] === 1 ? 'mark' : 'marks'}"><span class="name">${rowName(t.set, c)}</span>${tallySvg(ty.marks[i])}</button>`).join('')}</div>`;
+    $('work').innerHTML = `<div class="tally" role="group" aria-label="Tally rows">${t.cats.map((c, i) => `<button data-k="${i}"${done ? ' aria-disabled="true"' : ''} aria-label="${esc(fmt(c))}: ${markWords(ty.marks[i])}"><span class="name">${rowName(t.set, c)}</span>${tallyMarks(ty.marks[i])}</button>`).join('')}</div>`;
     $('work').querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', () => tallyTap(+b.dataset.k)));
+  }
+  // One tally box in the frequency table. Only its own box is redrawn, so counts already typed stay put.
+  function tallyCell(b) {
+    const t = cur.task, ty = cur.tally, k = +b.dataset.k;
+    b.innerHTML = tallyMarks(ty.marks[k]);
+    b.setAttribute('aria-label', `Tally for ${fmt(t.cats[k])}: ${markWords(ty.marks[k])}`);
+    if (ty.i >= t.set.values.length) b.setAttribute('aria-disabled', 'true');
   }
   function tallyTap(k, quiet) {
     const t = cur.task, ty = cur.tally, v = t.set.values;
     if (cur.solved || ty.i >= v.length) return;
     if (t.cats[k] !== v[ty.i]) { say(`That one is ${esc(fmt(v[ty.i]))}. Find its row.`, 'bad'); return; }
     ty.marks[k]++; ty.i++;
-    renderData(); renderTally();
+    renderData();
+    if (t.ask === 'table') {
+      $('work').querySelectorAll('[data-k]').forEach(tallyCell);
+      if (ty.i === v.length) { say('Every value is tallied. Now count the marks in each row and type the counts, then the total.', 'info'); focus($('work').querySelector('[data-row]')); }
+      else say(`Next: ${esc(fmt(v[ty.i]))} (value ${ty.i + 1} of ${v.length}).`, 'info');
+      return;
+    }
+    renderTally();
     if (!quiet) { const again = $('work').querySelector(`[data-k="${k}"]`); if (again) again.focus(); }
     if (ty.i === v.length) {
       const summary = t.cats.map((c, i) => `${fmt(c)}: ${ty.marks[i]}`).join(', ');
